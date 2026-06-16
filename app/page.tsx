@@ -1,65 +1,50 @@
-import Image from "next/image";
+import GalleryClient from "@/components/gallery-client";
+import fs from "fs/promises";
+import Progress from "./Progress";
+import { PUBLIC_FOLDER } from "@/constants/public-folder";
+import path from "path";
+import VideoPage from "./Video";
+import { Suspense } from "react";
 
-export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
-  );
+// Lấy tên thư mục gốc (Ví dụ: "RAW")
+const SOURCE_NAME = path.basename(PUBLIC_FOLDER.RAW);
+
+// Đường dẫn vật lý đến thư mục ảnh nhỏ trên Server
+const THUMB_DIR = path.join(PUBLIC_FOLDER.GENERATED, SOURCE_NAME, "Small");
+
+export default async function Page() {
+	let files: string[] = [];
+
+	try {
+		// Đọc file từ thư mục ảnh nhỏ (Small)
+		files = await fs.readdir(THUMB_DIR);
+	} catch (error) {
+		console.error(
+			"Chưa tồn tại thư mục ảnh generated hoặc chưa nén ảnh:",
+			error,
+		);
+	}
+
+	// Lọc định dạng ảnh, sắp xếp và map dữ liệu chuẩn cho GalleryClient
+	const images = files
+		.filter((f) => /\.(jpg|jpeg|png|webp)$/i.test(f))
+		.sort()
+		.map((file) => ({
+			name: file,
+			// URL này cấp cho Grid hiển thị bên ngoài (Thư mục Small)
+			url: `/api/image?size=small&name=${encodeURIComponent(file)}`,
+
+			// URL này cấp riêng cho Modal xem chi tiết (Thư mục Large)
+			largeUrl: `/api/image?size=large&name=${encodeURIComponent(file)}`,
+		}));
+
+	return (
+		<div className="space-y-6">
+			<Suspense fallback={null}>
+				<Progress />
+				<GalleryClient files={images} />
+				<VideoPage />
+			</Suspense>
+		</div>
+	);
 }
